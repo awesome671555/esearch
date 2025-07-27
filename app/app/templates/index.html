@@ -1,0 +1,417 @@
+<!-- app/app/templates/index.html -->
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Search</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        :root {
+            --bg: #0f1220;
+            --fg: #e7e9ef;
+            --muted: #a8acc3;
+            --card: #171a2b;
+            --line: #242947;
+            --accent: #6aa0ff;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background: var(--bg);
+            color: var(--fg);
+            font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial
+        }
+
+        .wrap {
+            max-width: 1100px;
+            margin: 24px auto;
+            padding: 0 16px
+        }
+
+        h1 {
+            font-size: 18px;
+            margin: 0 0 12px
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns:repeat(auto-fit, minmax(320px, 1fr));
+            gap: 14px
+        }
+
+        .panel {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 12px
+        }
+
+        label {
+            display: block;
+            font-size: 13px;
+            margin: 8px 0 6px;
+            color: var(--muted)
+        }
+
+        input[type="text"], input[type="number"], textarea {
+            width: 100%;
+            box-sizing: border-box;
+            background: #0b0e1a;
+            border: 1px solid #252a41;
+            color: var(--fg);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 14px
+        }
+
+        textarea {
+            min-height: 84px
+        }
+
+        input[type="file"] {
+            color: var(--muted)
+        }
+
+        .row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap
+        }
+
+        .btn {
+            background: var(--accent);
+            color: #081024;
+            border: 0;
+            border-radius: 10px;
+            padding: 9px 12px;
+            font-weight: 600;
+            cursor: pointer
+        }
+
+        .btn:disabled {
+            opacity: .6;
+            cursor: not-allowed
+        }
+
+        .status {
+            font-size: 12px;
+            color: #aab2d8;
+            margin-left: 6px
+        }
+
+        .facet-list {
+            max-height: 220px;
+            overflow: auto;
+            border: 1px solid #1f2440;
+            border-radius: 8px;
+            background: #0a0d19;
+            padding: 8px;
+            margin-top: 8px
+        }
+
+        .facet-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 6px
+        }
+
+        .facet-item:hover {
+            background: #0e1226
+        }
+
+        .results {
+            margin-top: 16px;
+            display: grid;
+            grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));
+            gap: 12px
+        }
+
+        .card {
+            background: #0c1020;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+
+        .kv {
+            font-size: 12px;
+            color: var(--muted)
+        }
+
+        .thumbs {
+            display: flex;
+            gap: 6px;
+            overflow: auto
+        }
+
+        .thumbs img {
+            height: 120px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: #0a0d19
+        }
+
+        .pill {
+            display: inline-block;
+            font-size: 11px;
+            background: #11152a;
+            border: 1px solid #262b46;
+            border-radius: 999px;
+            padding: 3px 8px;
+            margin: 2px;
+            color: #b8bed9
+        }
+
+        .mono {
+            font-family: ui-monospace, Menlo, Consolas, monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            background: #0a0d19;
+            border: 1px solid #1f2440;
+            border-radius: 8px;
+            padding: 8px
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <h1>Multimodal Search</h1>
+
+    <div class="grid">
+        <div class="panel">
+            <strong>Text</strong>
+            <label for="qtext">Query</label>
+            <input id="qtext" type="text" placeholder="e.g., armor cloak">
+            <div class="row">
+                <div style="flex:1 1 120px;min-width:120px">
+                    <label for="kText">k</label>
+                    <input id="kText" type="number" value="20" min="1">
+                </div>
+                <div style="flex:1 1 160px;min-width:160px">
+                    <label for="candsText">num_candidates</label>
+                    <input id="candsText" type="number" value="200" min="20">
+                </div>
+            </div>
+            <label for="facetsText">Facets JSON</label>
+            <textarea id="facetsText"></textarea>
+            <div class="row">
+                <button id="btnText" class="btn">Search Text</button>
+                <span id="stText" class="status"></span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <strong>Image</strong>
+            <label for="qimg">Image file</label>
+            <input id="qimg" type="file" accept="image/*">
+            <img id="qimg-preview" src="#" alt="preview"/>
+            <div class="row">
+                <div style="flex:1 1 120px;min-width:120px">
+                    <label for="kImg">k</label>
+                    <input id="kImg" type="number" value="20" min="1">
+                </div>
+                <div style="flex:1 1 160px;min-width:160px">
+                    <label for="candsImg">num_candidates</label>
+                    <input id="candsImg" type="number" value="200" min="20">
+                </div>
+            </div>
+            <label for="facetsImg">Facets JSON</label>
+            <textarea id="facetsImg"></textarea>
+            <div class="row">
+                <button id="btnImg" class="btn">Search Image</button>
+                <span id="stImg" class="status"></span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <strong>Facet Groups</strong>
+            <input id="facetFilter" type="text" placeholder="Filter groups">
+            <div id="facetList" class="facet-list"></div>
+            <div class="row" style="margin-top:8px">
+                <button id="toText" class="btn">Insert → Text</button>
+                <button id="toImg" class="btn">Insert → Image</button>
+                <button id="clearSel" class="btn">Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="results" class="results"></div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script>
+    const API_BASE = {{ api_base_json | safe }};
+    const FACET_GROUPS = {{ facet_groups_json | safe }};
+
+    const sel = new Set();
+    let filtered = [];
+
+    function parseFacets(s) {
+        if (!s || !s.trim()) return null;
+        try {
+            return JSON.parse(s)
+        } catch (e) {
+            alert("Invalid facets JSON");
+            return undefined
+        }
+    }
+
+    function normalizeResponse(j) {
+        if (Array.isArray(j)) return j;
+        if (j && Array.isArray(j.hits)) return j.hits;
+        if (j && j.hits && Array.isArray(j.hits.hits)) return j.hits.hits.map(h => ({_score: h._score, ...(h._source || {})}));
+        if (j && Array.isArray(j.results)) return j.results;
+        return [];
+    }
+
+    function renderResults(items) {
+        const root = $("#results").empty();
+        if (!items.length) {
+            root.append('<div class="panel">No results</div>');
+            return
+        }
+        items.forEach(it => {
+            const score = Number(it.score ?? it._score ?? 0);
+            const slab = it.slab_id ?? "";
+            const parent = it.parent_slab_id ?? "";
+            const imgs = Array.isArray(it.image_urls) ? it.image_urls : [];
+            const facets = (it.facets && typeof it.facets === "object") ? it.facets : {};
+            const text = typeof it.search_text === "string" ? it.search_text : "";
+            const $card = $('<div class="card"></div>');
+            $card.append(`<div class="kv">score: <b>${score.toFixed(4)}</b></div>`);
+            $card.append(`<div class="kv">slab_id: <b>${slab}</b>${parent ? ` · parent: <b>${parent}</b>` : ""}</div>`);
+            if (imgs.length) {
+                const $t = $('<div class="thumbs"></div>');
+                imgs.forEach(u => $t.append($('<img>').attr({src: u, alt: "img", loading: "lazy"})));
+                $card.append($t);
+            }
+            const fkeys = Object.keys(facets);
+            if (fkeys.length) {
+                const frag = $('<div></div>');
+                fkeys.forEach(k => frag.append($('<span class="pill"></span>').text(`${k}: ${Array.isArray(facets[k]) ? facets[k].join(", ") : String(facets[k])}`)));
+                $card.append(frag);
+            }
+            if (text) {
+                const ex = text.length > 600 ? text.slice(0, 600) + " …" : text;
+                $card.append($('<div class="mono"></div>').text(ex));
+            }
+            root.append($card);
+        });
+    }
+
+    async function searchText() {
+        const query = $("#qtext").val().trim();
+        const k = parseInt($("#kText").val() || "20", 10);
+        const num_candidates = parseInt($("#candsText").val() || "200", 10);
+        const facets = parseFacets($("#facetsText").val());
+        if (facets === undefined) return;
+        $("#btnText").prop("disabled", true);
+        $("#stText").text("Searching…");
+        try {
+            const r = await fetch(API_BASE + "search/text", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({query, k, num_candidates, facets})
+            });
+            const j = await r.json();
+            renderResults(normalizeResponse(j));
+        } finally {
+            $("#btnText").prop("disabled", false);
+            $("#stText").text("");
+        }
+    }
+
+    async function searchImage() {
+        const file = $("#qimg")[0].files[0];
+        if (!file) {
+            alert("Choose an image.");
+            return
+        }
+        const k = parseInt($("#kImg").val() || "20", 10);
+        const num_candidates = parseInt($("#candsImg").val() || "200", 10);
+        const facets = $("#facetsImg").val().trim();
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("k", String(k));
+        fd.append("num_candidates", String(num_candidates));
+        if (facets) fd.append("facets_json", facets);
+        $("#btnImg").prop("disabled", true);
+        $("#stImg").text("Searching…");
+        try {
+            const r = await fetch(API_BASE + "search/image", {method: "POST", body: fd});
+            const j = await r.json();
+            renderResults(normalizeResponse(j));
+        } finally {
+            $("#btnImg").prop("disabled", false);
+            $("#stImg").text("");
+        }
+    }
+
+    function renderFacetList() {
+        const list = $("#facetList").empty();
+        const data = (filtered.length ? filtered : FACET_GROUPS) || [];
+        if (!data.length) {
+            list.append('<div class="mono">No facet groups</div>');
+            return
+        }
+        data.forEach(name => {
+            const id = "fg_" + btoa(unescape(encodeURIComponent(name))).replace(/=/g, "");
+            const $row = $('<div class="facet-item"></div>');
+            const $cb = $('<input type="checkbox">').attr("id", id).prop("checked", sel.has(name)).on("change", function () {
+                this.checked ? sel.add(name) : sel.delete(name)
+            });
+            const $label = $('<label></label>').attr("for", id).text(name).css({flex: "1"});
+            $row.append($cb, $label);
+            list.append($row);
+        });
+    }
+
+    function insertSkeleton(target) {
+        const obj = {};
+        sel.forEach(n => obj[n] = []);
+        const box = $(target);
+        const parsed = parseFacets(box.val());
+        if (parsed === undefined) return;
+        const merged = Object.assign({}, parsed || {}, obj);
+        box.val(JSON.stringify(merged, null, 2));
+    }
+
+    $(function () {
+        $("#qimg").on("change", function () {
+            const file = this.files[0];
+            if (file) {
+                $("#qimg-preview").attr("src", URL.createObjectURL(file)).show();
+            } else {
+                $("#qimg-preview").hide();
+            }
+        });
+        $("#btnText").on("click", searchText);
+        $("#btnImg").on("click", searchImage);
+        $("#facetFilter").on("input", function () {
+            const q = this.value.toLowerCase();
+            filtered = !q ? [] : FACET_GROUPS.filter(x => String(x).toLowerCase().includes(q));
+            renderFacetList()
+        });
+        $("#toText").on("click", function () {
+            insertSkeleton("#facetsText")
+        });
+        $("#toImg").on("click", function () {
+            insertSkeleton("#facetsImg")
+        });
+        $("#clearSel").on("click", function () {
+            sel.clear();
+            renderFacetList()
+        });
+        renderFacetList();
+    });
+</script>
+</body>
+</html>
