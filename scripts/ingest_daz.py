@@ -2,9 +2,13 @@
 import argparse
 import os
 import sys
-from typing import Any, Dict, List, Optional
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from typing import Any, Dict, List, Optional, Set
 
 import requests
+
+WORKERS = 12
+BATCH_SIZE = 100
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../app')))
@@ -107,45 +111,60 @@ def main():
 
     processed_slabs = 0
     max_total_slabs = args.max_total_slabs or float('inf')
-    processed_slab_ids = set()
+    processed_slab_ids: Set[int] = set()
     documents: List[Dict[str, Any]] = []
 
-    print(f"Processing {len(root_slab_ids)} root slabs...")
-    for root_id in root_slab_ids:
-        if processed_slabs >= max_total_slabs:
-            print(f"Reached maximum total slabs limit: {max_total_slabs}")
-            break
-        if root_id in processed_slab_ids:
-            continue
+    print(f"Processing {len(root_slab_ids)} root slabs with {WORKERS} workers...")
 
-        print(f"Processing root slab {root_id}...")
-        doc = process_slab(root_id, filters_json, max_images=args.max_images_per_slab)
-        if doc:
-            documents.append(doc)
-            processed_slab_ids.add(root_id)
-            processed_slabs += 1
+    with ThreadPoolExecutor(max_workers=WORKERS) as executor:
+        # Submit all root slabs first
+        pending = {executor.submit(process_slab, rid, filters_json, None, args.max_images_per_slab): ("root", rid)
+                   for rid in root_slab_ids}
 
-            if not args.no_expand_children:
-                child_ids = discover_child_slabs(doc["raw"])
-                print(f"Discovered {len(child_ids)} child slabs for root {root_id}")
-                for child_id in child_ids:
-                    if processed_slabs >= max_total_slabs:
-                        print(f"Reached maximum total slabs limit: {max_total_slabs}")
-                        break
-                    if child_id in processed_slab_ids:
-                        continue
-                    print(f"Processing child slab {child_id} (parent: {root_id})...")
-                    child_doc = process_slab(child_id, filters_json, parent_slab_id=root_id,
-                                             max_images=args.max_images_per_slab)
-                    if child_doc:
-                        documents.append(child_doc)
-                        processed_slab_ids.add(child_id)
-                        processed_slabs += 1
+        while pending and processed_slabs < max_total_slabs:
+            for fut in as_completed(list(pending.keys())):
+                kind, sid = pending.pop(fut)
+                try:
+                    doc = fut.result()
+                except Exception as e:
+                    print(f"Error in worker for slab {sid}: {e}")
+                    doc = None
 
-        if len(documents) >= 50:
-            print(f"Indexing batch of {len(documents)} documents...")
-            bulk_index_documents(es, documents)
-            documents = []
+                if not doc:
+                    continue
+
+                # Deduplicate and account
+                slab_id_int = int(doc["slab_id"])
+                if slab_id_int in processed_slab_ids:
+                    continue
+
+                processed_slab_ids.add(slab_id_int)
+                processed_slabs += 1
+                documents.append(doc)
+
+                # Expand children only for roots (unless disabled)
+                if (kind == "root") and (not args.no_expand_children):
+                    child_ids = discover_child_slabs(doc["raw"])
+                    print(f"Discovered {len(child_ids)} child slabs for root {sid}")
+                    for child_id in child_ids:
+                        if processed_slabs >= max_total_slabs:
+                            print(f"Reached maximum total slabs limit: {max_total_slabs}")
+                            break
+                        if child_id in processed_slab_ids:
+                            continue
+                        pending[executor.submit(
+                            process_slab, child_id, filters_json, sid, args.max_images_per_slab
+                        )] = ("child", child_id)
+
+                # Batch index
+                if len(documents) >= BATCH_SIZE:
+                    print(f"Indexing batch of {len(documents)} documents...")
+                    bulk_index_documents(es, documents)
+                    documents = []
+
+                if processed_slabs >= max_total_slabs:
+                    print(f"Reached maximum total slabs limit: {max_total_slabs}")
+                    break
 
     if documents:
         print(f"Indexing final batch of {len(documents)} documents...")

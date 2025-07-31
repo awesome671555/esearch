@@ -23,7 +23,7 @@ ingest-sample:
 	$(MAKE) ingest ARGS="--limit-roots 10 --max-total-slabs 20"
 
 ingest-full:
-	$(MAKE) ingest ARGS="--limit-roots 100 --max-total-slabs 300 --recreate-index"
+	$(MAKE) ingest ARGS="--recreate-index"
 
 ingest-no-children:
 	$(MAKE) ingest ARGS="--limit-roots 100 --no-expand-children"
